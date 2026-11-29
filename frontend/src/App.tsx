@@ -20,6 +20,11 @@ import Labels from "@/pages/Labels";
 import Reports from "@/pages/Reports";
 import Procurement from "@/pages/Procurement";
 import Team from "@/pages/Team";
+import Time from "@/pages/Time";
+import Portal from "@/pages/Portal";
+import Payroll from "@/pages/Payroll";
+import Budget from "@/pages/Budget";
+import Tax from "@/pages/Tax";
 import Settings from "@/pages/Settings";
 import CashClosePage from "@/pages/CashClose";
 import AuditLog from "@/pages/AuditLog";
@@ -38,6 +43,7 @@ export default function App() {
         <Route path="/signup" element={<Auth mode="signup" />} />
         <Route path="/forgot-password" element={<ResetPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/portal/v/:token" element={<Portal />} />
         <Route element={<AppLayout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/money" element={<Money />} />
@@ -58,6 +64,10 @@ export default function App() {
           <Route path="/inventory/reports" element={gated(<Reports />)} />
           <Route path="/procurement" element={gated(<Procurement />)} />
           <Route path="/team" element={<Team />} />
+          <Route path="/time" element={<Time />} />
+          <Route path="/payroll" element={<Payroll />} />
+          <Route path="/budget" element={<Budget />} />
+          <Route path="/tax" element={<Tax />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/cash-close" element={<CashClosePage />} />
           <Route path="/audit" element={<AuditLog />} />

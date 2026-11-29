@@ -30,6 +30,7 @@ class Me(InternationalSettings):
     ai_enabled: bool = False
     access: Literal["demo", "paid", "none"] = "none"
     entitlements: dict[str, bool] = {}
+    totp_enabled: bool = False
 
 
 class TeamMember(BaseModel):
@@ -39,6 +40,8 @@ class TeamMember(BaseModel):
     role: Role
     commission_rate: float = 0
     booth_rent: float = 0
+    payout_account_last4: str = ""
+    payout_routing_last4: str = ""
     created_at: str
 
 
@@ -55,6 +58,8 @@ class TeamMemberUpdate(BaseModel):
     commission_rate: float = Field(ge=0, le=100)
     role: Role
     booth_rent: float = Field(default=0, ge=0)
+    payout_account: str = Field(default="", max_length=34)  # write-only; stored encrypted
+    payout_routing: str = Field(default="", max_length=12)  # write-only; stored encrypted
 
 
 class GoogleSessionIn(BaseModel):

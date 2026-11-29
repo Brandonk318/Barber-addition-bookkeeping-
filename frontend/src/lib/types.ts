@@ -13,6 +13,7 @@ export interface Me {
   permissions: string[];
   inventory_enabled: boolean;
   ai_enabled: boolean;
+  totp_enabled: boolean;
   access: "demo" | "paid" | "none";
   entitlements: Record<string, boolean>;
 }
@@ -22,9 +23,9 @@ export interface OkOut { ok: boolean; message: string }
 export interface SignupIn { currency?: string; timezone?: string; locale?: string; company_name: string; name: string; email: string; password: string }
 export interface LoginIn { email: string; password: string }
 export interface GoogleSessionIn { session_id: string }
-export interface TeamMember { id: string; name: string; email: string; role: Role; commission_rate: number; booth_rent: number; created_at: string }
+export interface TeamMember { id: string; name: string; email: string; role: Role; commission_rate: number; booth_rent: number; payout_account_last4: string; payout_routing_last4: string; created_at: string }
 export interface TeamMemberCreate { name: string; email: string; password: string; role: Role; commission_rate: number; booth_rent: number }
-export interface TeamMemberUpdate { commission_rate: number; role: Role }
+export interface TeamMemberUpdate { commission_rate: number; role: Role; booth_rent: number; payout_account?: string; payout_routing?: string }
 
 // ---------- models/inventory.py ----------
 export type ProductType = "retail" | "supply";
@@ -239,7 +240,7 @@ export interface Dashboard {
 export interface WorkspaceSettings {
   currency: string; timezone: string; locale: string;
   name: string; inventory_enabled: boolean; low_stock_email: boolean; expiry_warning_days: number;
-  expense_category_retail: string; expense_category_supply: string; allow_negative_stock: boolean; ai_enabled: boolean; po_approval_limit: number; weekly_ai_email: boolean;
+  expense_category_retail: string; expense_category_supply: string; allow_negative_stock: boolean; ai_enabled: boolean; po_approval_limit: number; weekly_ai_email: boolean; edition: "general" | "service-shop";
 }
 
 // ---------- models/ai.py ----------
@@ -333,3 +334,4 @@ export interface ReceiptScan { vendor: string; date: string; amount: number; tax
 
 export type EstimateStatus = "draft" | "sent" | "accepted" | "declined" | "converted";
 export interface Estimate { id: string; number: string; client_name: string; date: string; valid_until: string | null; status: EstimateStatus; lines: InvoiceLine[]; subtotal: number; discount_amount: number; tax_rate: number; tax_amount: number; tip_amount: number; total: number; barber_id: string | null; barber_name: string | null; notes: string; converted_invoice_id: string | null; converted_invoice_number: string | null; created_at: string }
+export interface CopilotAction { id: string; kind: string; title: string; detail: string; payload: Record<string, unknown>; status: "proposed" | "approved" | "rejected" | "executed"; created_at: string; decided_at: string | null; decided_by: string | null; result: string | null }

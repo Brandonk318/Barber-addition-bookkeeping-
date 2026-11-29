@@ -51,12 +51,19 @@ export default function Team() {
               <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
-                upd.mutate({ ...m, commission_rate: Number(fd.get("rate")), role: fd.get("role") as Role, booth_rent: Number(fd.get("rent")) || 0 });
+                upd.mutate({ ...m, commission_rate: Number(fd.get("rate")), role: fd.get("role") as Role, booth_rent: Number(fd.get("rent")) || 0,
+                  payout_account: String(fd.get("payout_acct") || ""), payout_routing: String(fd.get("payout_route") || "") });
               }}>
                 <Field label="Retail commission %"><Input name="rate" type="number" step="0.5" min={0} max={100} defaultValue={m.commission_rate} className="w-24 font-mono" data-testid={`team-rate-${m.id}`} /></Field>
                 <Field label="Booth rent $/mo"><Input name="rent" type="number" step="1" min={0} defaultValue={m.booth_rent ?? 0} className="w-24 font-mono" data-testid={`team-rent-${m.id}`} /></Field>
                 <Field label="Role">
                   <NativeSelect name="role" defaultValue={m.role} className="w-44" data-testid={`team-role-${m.id}`}>{ROLE_OPTIONS}</NativeSelect>
+                </Field>
+                <Field label={`Payout acct${m.payout_account_last4 ? ` (•••${m.payout_account_last4})` : ""}`} hint="Encrypted at rest">
+                  <Input name="payout_acct" inputMode="numeric" className="w-40 font-mono" placeholder="Optional" data-testid={`team-payout-${m.id}`} />
+                </Field>
+                <Field label={`Routing${m.payout_routing_last4 ? ` (•••${m.payout_routing_last4})` : ""}`}>
+                  <Input name="payout_route" inputMode="numeric" className="w-32 font-mono" placeholder="Optional" />
                 </Field>
                 <Button type="submit" size="sm" variant="outline" data-testid={`team-save-${m.id}`}>Save</Button>
                 {m.id !== me?.user_id && <Button type="button" size="icon-sm" variant="ghost" onClick={() => { if (confirm(`Remove ${m.name}?`)) del.mutate(m.id); }} data-testid={`team-remove-${m.id}`}><Trash2 /></Button>}

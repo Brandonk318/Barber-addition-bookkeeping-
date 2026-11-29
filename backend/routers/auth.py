@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 
 from lib.auth import (ROLE_PERMS, Principal, clear_session, get_principal, hash_password, principal_for_user, require,
                       set_session, verify_password, DEFAULT_SETTINGS)
@@ -37,7 +38,8 @@ def _me(p: Principal) -> Me:
               ai_enabled=bool(p.settings.get("ai_enabled")) and bool(os.environ.get("EMERGENT_LLM_KEY")),
               access="paid" if p.access != "demo" and any(p.entitlements.values()) else p.access,  # type: ignore[arg-type]
               entitlements=p.entitlements, currency=p.settings.get("currency", "USD"),
-              timezone=p.settings.get("timezone", "UTC"), locale=p.settings.get("locale", "en-US"))
+              timezone=p.settings.get("timezone", "UTC"), locale=p.settings.get("locale", "en-US"),
+              totp_enabled=p.totp_enabled)
 
 
 @router.post("/auth/signup", response_model=Me)
@@ -71,6 +73,11 @@ async def login(body: LoginIn, response: Response, request: Request):
     if not p:
         raise HTTPException(401, "Invalid email or password")
     await clear_login_failures(email)
+    if p.totp_enabled:
+        # Password OK, but 2FA is on: issue a short-lived challenge, no session yet.
+        from routers.totp import _challenge_token
+        await audit(p, "auth.login.password_ok", "user", p.user_id, {"ip": ip, "totp_pending": True})
+        return JSONResponse(status_code=202, content={"totp_required": True, "challenge": _challenge_token(user["id"])})
     set_session(response, user["id"], user.get("session_version", 0))
     await audit(p, "auth.login", "user", p.user_id, {"ip": ip})
     return _me(p)
@@ -162,6 +169,9 @@ async def google_login(body: GoogleSessionIn, response: Response):
     p = await principal_for_user(user)
     if not p:
         raise HTTPException(401, "Account unavailable")
+    if p.totp_enabled:
+        from routers.totp import _challenge_token
+        return JSONResponse(status_code=202, content={"totp_required": True, "challenge": _challenge_token(user["id"])})
     set_session(response, user["id"], user.get("session_version", 0))
     return _me(p)
 
@@ -202,16 +212,37 @@ async def add_member(body: TeamMemberCreate, p: Principal = Depends(require("tea
 async def update_member(id: str, body: TeamMemberUpdate, p: Principal = Depends(require("team:write"))):
     if id == p.user_id and body.role != "admin":
         raise HTTPException(400, "You cannot demote yourself")
+    from lib.pii import last4, pii_encrypt
+    patch: dict = {"commission_rate": body.commission_rate, "role": body.role,
+                   "booth_rent": body.booth_rent or 0}
+    if body.payout_account:
+        patch["payout_account_enc"] = pii_encrypt(body.payout_account.strip())
+        patch["payout_account_last4"] = last4(body.payout_account)
+    if body.payout_routing:
+        patch["payout_routing_enc"] = pii_encrypt(body.payout_routing.strip())
+        patch["payout_routing_last4"] = last4(body.payout_routing)
     res = await db.users.find_one_and_update({"id": id, "tenant_id": p.tenant_id},
-                                             {"$set": {"commission_rate": body.commission_rate, "role": body.role,
-                                                       "booth_rent": body.booth_rent or 0}},
+                                             {"$set": patch},
                                              projection={"_id": 0, "password_hash": 0}, return_document=True)
     if not res:
         raise HTTPException(404, "Member not found")
     await db.users.update_one({"id": id}, {"$inc": {"session_version": 1}})  # role change -> re-login with new perms
     await audit(p, "team.update", "user", id, {"role": body.role, "commission_rate": body.commission_rate,
-                                               "booth_rent": body.booth_rent or 0})
+                                              "booth_rent": body.booth_rent or 0,
+                                              "payout_updated": bool(body.payout_account or body.payout_routing)})
     return TeamMember(**res)
+
+
+@router.get("/team/{id}/payout")
+async def team_payout(id: str, p: Principal = Depends(require("pii:read"))):
+    """Full payout account details — pii:read only. Never logged."""
+    from lib.pii import pii_decrypt
+    u = await db.users.find_one({"id": id, "tenant_id": p.tenant_id}, {"_id": 0})
+    if not u:
+        raise HTTPException(404, "Member not found")
+    await audit(p, "team.payout.viewed", "user", id, {})
+    return {"account": pii_decrypt(u["payout_account_enc"]) if u.get("payout_account_enc") else "",
+            "routing": pii_decrypt(u["payout_routing_enc"]) if u.get("payout_routing_enc") else ""}
 
 
 @router.delete("/team/{id}")
